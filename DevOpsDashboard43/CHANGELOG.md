@@ -4,6 +4,16 @@
 
 The dashboard shows real data: the Poirot computers from the REST API.
 
+- REST API change: the endpoint is now `/IotDashboard/Poirots` and the answer is
+  `{"poirotComputers":{total,waiting,running,warning,error},"poirotQueueSummary":{waiting,running}}`.
+  Both objects are required (missing = "bad data"); the queue summary is kept in
+  the snapshot, logged and shown by the connection test of the web page.
+- Dashboard split into three panels (rounded, own background): **Computers**
+  with a half ring (9 to 3 o'clock over the top), `Error / Total` inside and
+  the 2 x 2 legend below; **Queue** (waiting / running of the queue summary);
+  **Builds** (demo values, no data source yet). The panels have stronger
+  contrast and wider gaps, without divider lines under the titles. Status bar
+  title "Poirots".
 - `DevOpsApi`: the download runs in a FreeRTOS task (core 0), every 30 s by
   default, with a manual refresh; retry after 5 s on a network error or a 5xx;
   the answer is dropped when the profile changed meanwhile.

@@ -1,6 +1,7 @@
 // =============================================================================
 //  DevOpsDashboard43
-//  Screen 0: the dashboard - a ring chart of the Poirot computers by state.
+//  Screen 0: the dashboard - three areas: Computers (half ring of the Poirot
+//  computers by state), Queue (poirotQueueSummary) and Builds (demo for now).
 // =============================================================================
 #pragma once
 #include <lvgl.h>

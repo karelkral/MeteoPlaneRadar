@@ -22,3 +22,5 @@
 #define COL_WARNING   lv_color_hex(0xFFC107)   // yellow
 #define COL_ERROR     lv_color_hex(0xF44336)   // red
 #define COL_STALE     lv_color_hex(0x757575)   // old or missing data
+#define COL_PANEL     lv_color_hex(0x252B34)   // dashboard area background
+#define COL_PANEL_BR  lv_color_hex(0x586575)   // dashboard area border

@@ -152,7 +152,7 @@ async function testProfile(i){
    const j=await api("/api/apitest");
    if(j.state!="done"||j.slot!=i)continue;
    if(j.ok){const d=j.data;r.className="res ok";
-    r.textContent="OK, HTTP "+j.httpCode+": total "+d.total+" (running "+d.running+", waiting "+d.waiting+", warning "+d.warning+", error "+d.error+")";
+    r.textContent="OK, HTTP "+j.httpCode+": total "+d.total+" (running "+d.running+", waiting "+d.waiting+", warning "+d.warning+", error "+d.error+"); queue: waiting "+d.queueWaiting+", running "+d.queueRunning;
    }else{r.className="res err";r.textContent=j.text+(j.httpCode>0?" (HTTP "+j.httpCode+")":"");}
    return;
   }

@@ -15,7 +15,7 @@ Plan and progress: [../Doc/DevOpsDashboard43-plan.md](../Doc/DevOpsDashboard43-p
 
 | # | Screen | Content |
 | --- | --- | --- |
-| 0 | Dashboard | thin ring chart of the **Poirot computers** from the REST API (Waiting blue, Running green, Warning yellow, Error red), `Error / Total` in the middle, the legend with counts and a status line (age of the data or the error) |
+| 0 | Dashboard | three panels: **Computers** – half ring of the Poirot computers from the REST API (Waiting blue, Running green, Warning yellow, Error red), `Error / Total` inside, the legend with counts below and a status line (age of the data or the error); **Queue** – waiting / running from `poirotQueueSummary`; **Builds** – demo values for now |
 | 1 | Clock | large time and date |
 
 **Swipe left / right** switches between them; the dots in the status bar show
@@ -23,7 +23,7 @@ which one is active. The time comes from NTP (the HTTP `Date` header is a
 fallback for networks that block NTP).
 
 The status bar of the dashboard shows the name of the active API profile
-(`Poirot computers · Production`). The **⟳ icon** left of the clock refreshes
+(`Poirots · Production`). The **⟳ icon** left of the clock refreshes
 the data at once; a small spinner replaces it while a download runs, and it is
 hidden when the active profile has no API key. The data refresh by themselves every 30 s (configurable). When the
 last download failed, or the data are older than three intervals, the ring turns
@@ -129,9 +129,10 @@ line of the display, so it can only be read during that first second.
 
 ## DevOps API
 
-The dashboard shows `GET {baseUrl}/IotDashboard/PoirotComputers` with the
+The dashboard shows `GET {baseUrl}/IotDashboard/Poirots` with the
 header `X-Api-Key: <key>`; the answer is JSON
-`{"total":42,"waiting":0,"running":42,"warning":0,"error":0}`.
+`{"poirotComputers":{"total":42,"waiting":0,"running":42,"warning":0,"error":0},"poirotQueueSummary":{"waiting":2319,"running":42}}`.
+The ring shows `poirotComputers`, the Queue panel `poirotQueueSummary`.
 
 - **Profiles:** three fixed profiles in `API_PROFILE_LIST` in [Config.h](Config.h)
   (DeveProduction, DeveStaging, Production; base URL `https://<api-host>/<Environment>`,
