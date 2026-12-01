@@ -31,6 +31,8 @@
 
 #define RING_OUT    190
 #define RING_IN     154
+#define RING_WIDTH  (RING_OUT - RING_IN)
+#define RING_END_R  PANEL_R
 #define RING_Y      56             // top of the ring in the panel
 #define RING_GAP    1              // degrees of black between two slices
 
@@ -62,9 +64,10 @@ static lv_color_t shownColor(lv_color_t c, bool stale) {
   return stale ? lv_color_mix(c, COL_STALE, 40) : c;
 }
 
-static lv_obj_t* s_ring;                        // upper half of the ring square
+static lv_obj_t* s_ring;                        // upper half and rounded ends
 static lv_obj_t* s_empty;                       // grey ring while there is no data
 static lv_obj_t* s_arc[DASH_STATUS_COUNT];
+static lv_obj_t* s_ringEnd[2];
 static lv_obj_t* s_dot[DASH_STATUS_COUNT];
 static lv_obj_t* s_total;
 static lv_obj_t* s_count[DASH_STATUS_COUNT];
@@ -81,12 +84,33 @@ static lv_obj_t* makeArc(lv_obj_t* parent, lv_color_t color) {
   lv_obj_remove_style(a, nullptr, LV_PART_KNOB);
   lv_obj_set_style_pad_all(a, 0, LV_PART_MAIN);
   lv_obj_set_style_arc_opa(a, LV_OPA_TRANSP, LV_PART_MAIN);
-  lv_obj_set_style_arc_width(a, RING_OUT - RING_IN, LV_PART_INDICATOR);
+  lv_obj_set_style_arc_width(a, RING_WIDTH, LV_PART_INDICATOR);
   lv_obj_set_style_arc_rounded(a, false, LV_PART_INDICATOR);
   lv_obj_set_style_arc_color(a, color, LV_PART_INDICATOR);
   lv_obj_set_clickable(a, false);
   lv_arc_set_angles(a, 0, 0);
   return a;
+}
+
+static lv_obj_t* makeRingEnd(lv_obj_t* parent, int x) {
+  lv_obj_t* clip = lv_obj_create(parent);
+  lv_obj_remove_style_all(clip);
+  lv_obj_set_size(clip, RING_WIDTH, RING_END_R);
+  lv_obj_set_pos(clip, x, RING_OUT);
+  lv_obj_set_scrollable(clip, false);
+  lv_obj_set_clickable(clip, false);
+
+  // Only the bottom half is visible, keeping the slice boundaries square.
+  lv_obj_t* end = lv_obj_create(clip);
+  lv_obj_remove_style_all(end);
+  lv_obj_set_size(end, RING_WIDTH, 2 * RING_END_R);
+  lv_obj_set_pos(end, 0, -RING_END_R);
+  lv_obj_set_style_radius(end, RING_END_R, 0);
+  lv_obj_set_style_bg_color(end, COL_LINE, 0);
+  lv_obj_set_style_bg_opa(end, LV_OPA_COVER, 0);
+  lv_obj_set_scrollable(end, false);
+  lv_obj_set_clickable(end, false);
+  return end;
 }
 
 static lv_obj_t* makeLabel(lv_obj_t* parent, const lv_font_t* font, lv_color_t color) {
@@ -145,7 +169,7 @@ static void createComputers(lv_obj_t* tile) {
   // The arcs are full squares; the container clips them to the upper half.
   s_ring = lv_obj_create(p);
   lv_obj_remove_style_all(s_ring);
-  lv_obj_set_size(s_ring, 2 * RING_OUT, RING_OUT);
+  lv_obj_set_size(s_ring, 2 * RING_OUT, RING_OUT + RING_END_R);
   lv_obj_set_pos(s_ring, (COMP_W - 2 * RING_OUT) / 2, RING_Y);
   lv_obj_set_scrollable(s_ring, false);
   lv_obj_set_clickable(s_ring, false);
@@ -153,12 +177,14 @@ static void createComputers(lv_obj_t* tile) {
   s_empty = makeArc(s_ring, COL_LINE);
   lv_arc_set_angles(s_empty, 0, 180);
   for (int i = 0; i < DASH_STATUS_COUNT; i++) s_arc[i] = makeArc(s_ring, sliceColor(i));
+  s_ringEnd[0] = makeRingEnd(s_ring, 0);
+  s_ringEnd[1] = makeRingEnd(s_ring, 2 * RING_OUT - RING_WIDTH);
 
   s_total = makeLabel(s_ring, &inter_sb_72, COL_TEXT);
-  lv_obj_align(s_total, LV_ALIGN_BOTTOM_MID, 0, -30);
+  lv_obj_align(s_total, LV_ALIGN_BOTTOM_MID, 0, -30 - RING_END_R);
   lv_obj_t* caption = makeLabel(s_ring, &inter_20, COL_DIM);
   lv_label_set_text(caption, "Error / Total");
-  lv_obj_align(caption, LV_ALIGN_BOTTOM_MID, 0, -4);
+  lv_obj_align(caption, LV_ALIGN_BOTTOM_MID, 0, -4 - RING_END_R);
 
   // Legend 2 x 2: Waiting  Warning / Running  Error.
   for (int i = 0; i < DASH_STATUS_COUNT; i++) {
@@ -256,6 +282,8 @@ void ScreenDashboard_SetData(const ApiSnapshot& s) {
   // Slices over 180 degrees, whole degrees (LV_USE_FLOAT is off). The running
   // angle is rounded, not each sweep, so the slices always fill the half ring.
   uint32_t acc = 0;
+  lv_color_t endCol[2] = { COL_LINE, COL_LINE };
+  bool haveSlice = false;
   for (int i = 0; i < DASH_STATUS_COUNT; i++) {
     const lv_color_t col = shownColor(sliceColor(i), stale);
     lv_obj_set_style_arc_color(s_arc[i], col, LV_PART_INDICATOR);
@@ -267,12 +295,19 @@ void ScreenDashboard_SetData(const ApiSnapshot& s) {
     const int a1 = sum ? (int)lroundf(180.0f * acc / sum) : 0;
 
     // The gap never eats more than a third of a small slice.
-    int gap = RING_GAP;
+    int gap = a0 == 0 ? 0 : RING_GAP;
     if (gap * 3 > a1 - a0) gap = 0;
     const bool show = v && a1 - a0 > gap;
     lv_obj_set_hidden(s_arc[i], !show);
-    if (show) lv_arc_set_angles(s_arc[i], a0 + gap, a1);
+    if (show) {
+      lv_arc_set_angles(s_arc[i], a0 + gap, a1);
+      if (!haveSlice) endCol[0] = col;
+      endCol[1] = col;
+      haveSlice = true;
+    }
   }
+
+  for (int i = 0; i < 2; i++) lv_obj_set_style_bg_color(s_ringEnd[i], endCol[i], 0);
 
   for (int i = 0; i < DASH_STATUS_COUNT; i++) {
     if (s.valid) lv_label_set_text_fmt(s_count[i], "%u", (unsigned)cnt[i]);

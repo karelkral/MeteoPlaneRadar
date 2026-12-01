@@ -15,7 +15,7 @@ Plan and progress: [../Doc/DevOpsDashboard43-plan.md](../Doc/DevOpsDashboard43-p
 
 | # | Screen | Content |
 | --- | --- | --- |
-| 0 | Dashboard | three panels: **Computers** – half ring of the Poirot computers from the REST API (Waiting blue, Running green, Warning yellow, Error red), `Error / Total` inside, the legend with counts below and a status line (age of the data or the error); **Queue** – waiting / running from `poirotQueueSummary`; **Builds** – demo values for now |
+| 0 | Dashboard | three panels: **Computers** – half ring with rounded lower ends showing the Poirot computers from the REST API (Waiting blue, Running green, Warning yellow, Error red), `Error / Total` inside, the legend with counts below and a status line (age of the data or the error); **Queue** – waiting / running from `poirotQueueSummary`; **Builds** – demo values for now |
 | 1 | Clock | large time and date |
 
 **Swipe left / right** switches between them; the dots in the status bar show
