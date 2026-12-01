@@ -2,7 +2,9 @@
 //  DevOpsDashboard43
 //  Fetches the Poirot computers from the REST API in a FreeRTOS task of its own.
 //
-//  GET {baseUrl}/IotDashboard/PoirotComputers with the X-Api-Key header. The
+//  GET {baseUrl}/IotDashboard/Poirots with the X-Api-Key header; the answer is
+//  {"poirotComputers":{total,waiting,running,warning,error},
+//   "poirotQueueSummary":{waiting,running}}. The
 //  TLS handshake plus the response can take ~24 s, longer than the task
 //  watchdog allows loop(), so the network never runs there: loop() and the UI
 //  only read a snapshot copy (DevOpsApi_Get) and never wait for the network.
@@ -21,8 +23,9 @@ enum ApiState : uint8_t {
 };
 
 struct ApiSnapshot {
-  uint16_t total, waiting, running, warning, error;
-  bool     valid;            // data arrived at least once (since the last Configure change)
+  uint16_t total, waiting, running, warning, error;   // poirotComputers
+  uint32_t queueWaiting, queueRunning;                // poirotQueueSummary
+  bool     valid;             // data arrived at least once (since the last Configure change)
   bool     busy;             // a download is running
   ApiState state;
   int      httpCode;         // last HTTP code or NET_CODE_* (0 = no answer)
@@ -57,6 +60,7 @@ struct ApiTestResult {
   int          httpCode;
   char         text[48];                       // short reason, like ApiSnapshot::errorText
   uint16_t     total, waiting, running, warning, error;
+  uint32_t     queueWaiting, queueRunning;
 };
 
 // From loop(). false = refused: a test is already running or the profile is incomplete.

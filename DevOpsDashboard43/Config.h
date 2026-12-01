@@ -61,7 +61,7 @@
 #define API_PROFILE_NAME_MAX   20
 #define API_URL_MAX            200          // base URL
 #define API_KEY_MAX            128
-#define API_PATH_POIROT        "/IotDashboard/PoirotComputers"
+#define API_PATH_POIROT        "/IotDashboard/Poirots"
 #define API_KEY_HEADER         "X-Api-Key"  // ApiHeaderNames.ApiKey on the server
 #define API_STALE_FACTOR       3            // data older than 3 intervals = stale
 #define API_TASK_STACK         8192

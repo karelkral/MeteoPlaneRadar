@@ -190,6 +190,7 @@ static void handleApiTestResult() {
       JsonObject d = doc["data"].to<JsonObject>();
       d["total"] = t.total; d["running"] = t.running; d["waiting"] = t.waiting;
       d["warning"] = t.warning; d["error"] = t.error;
+      d["queueWaiting"] = t.queueWaiting; d["queueRunning"] = t.queueRunning;
     }
   }
   sendJson(200, doc);

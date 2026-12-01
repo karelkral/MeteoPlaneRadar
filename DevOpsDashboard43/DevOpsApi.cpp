@@ -73,6 +73,7 @@ void DevOpsApi_Configure(const char* name, const char* baseUrl, const char* key,
     s_cfgChanged = true;
     // Data from another environment must not stay under the new name.
     s_snap.total = s_snap.waiting = s_snap.running = s_snap.warning = s_snap.error = 0;
+    s_snap.queueWaiting = s_snap.queueRunning = 0;
     s_snap.valid    = false;
     s_snap.state    = st;
     s_snap.httpCode = 0;
@@ -131,22 +132,41 @@ static void publishError(const char* text, int code, bool offline) {
   Status_Set(ST_API, "%s (%s)", text, prof);
 }
 
+struct PoirotData {
+  uint16_t pc[5];        // poirotComputers: total, waiting, running, warning, error
+  uint32_t queue[2];     // poirotQueueSummary: waiting, running
+};
+
+static bool readCount(JsonVariantConst v, uint32_t maxVal, uint32_t* out) {
+  if (!v.is<long long>()) return false;
+  const long long n = v.as<long long>();
+  if (n < 0 || n > (long long)maxVal) return false;
+  *out = (uint32_t)n;
+  return true;
+}
+
 // Parses the body into a snapshot. Missing or negative fields = bad data,
 // not zeros: a wrong zero on the display is worse than no number.
-static bool parseBody(const String& body, uint16_t out[5]) {
+static bool parseBody(const String& body, PoirotData* out) {
   JsonDocument doc;
   if (deserializeJson(doc, body)) return false;
-  static const char* const F[5] = { "total", "waiting", "running", "warning", "error" };
+  JsonObjectConst pc = doc["poirotComputers"];
+  JsonObjectConst qs = doc["poirotQueueSummary"];
+  if (pc.isNull() || qs.isNull()) return false;
+  static const char* const PC[5] = { "total", "waiting", "running", "warning", "error" };
   for (int i = 0; i < 5; i++) {
-    JsonVariantConst v = doc[F[i]];
-    if (!v.is<int>() || v.as<int>() < 0 || v.as<int>() > 65535) return false;
-    out[i] = (uint16_t)v.as<int>();
+    uint32_t n;
+    if (!readCount(pc[PC[i]], 65535, &n)) return false;
+    out->pc[i] = (uint16_t)n;
   }
+  static const char* const QS[2] = { "waiting", "running" };
+  for (int i = 0; i < 2; i++)
+    if (!readCount(qs[QS[i]], UINT32_MAX, &out->queue[i])) return false;
   return true;
 }
 
 // One request to the endpoint of a profile; false with *code set on any failure.
-static bool requestPoirot(const char* baseUrl, const char* key, uint16_t v[5], int* code) {
+static bool requestPoirot(const char* baseUrl, const char* key, PoirotData* v, int* code) {
   String url = String(baseUrl) + API_PATH_POIROT;
   String body;
   *code = 0;
@@ -158,9 +178,10 @@ static bool requestPoirot(const char* baseUrl, const char* key, uint16_t v[5], i
 static bool fetchOnce(const ApiCfg& cfg) {
   setBusy(true);
   int code = 0;
-  uint16_t v[5] = {};
+  PoirotData d = {};
+  const uint16_t* v = d.pc;
   const unsigned long t0 = millis();
-  bool ok = requestPoirot(cfg.baseUrl, cfg.key, v, &code);
+  bool ok = requestPoirot(cfg.baseUrl, cfg.key, &d, &code);
   const unsigned long ms = millis() - t0;
 
   // The profile was switched while this request ran: the answer is stale.
@@ -173,6 +194,7 @@ static bool fetchOnce(const ApiCfg& cfg) {
     LOCK();
     s_snap.total = v[0]; s_snap.waiting = v[1]; s_snap.running = v[2];
     s_snap.warning = v[3]; s_snap.error = v[4];
+    s_snap.queueWaiting = d.queue[0]; s_snap.queueRunning = d.queue[1];
     s_snap.valid = true;
     s_snap.state = API_OK;
     s_snap.httpCode = code;
@@ -183,8 +205,10 @@ static bool fetchOnce(const ApiCfg& cfg) {
     copyStr(prof, sizeof(prof), s_snap.profile);
     UNLOCK();
     Status_Set(ST_API, "OK %u (%s)", (unsigned)v[0], prof);
-    Serial.printf("API: OK total=%u waiting=%u running=%u warning=%u error=%u (%lu ms)\n",
-                  v[0], v[1], v[2], v[3], v[4], ms);
+    Serial.printf("API: OK total=%u waiting=%u running=%u warning=%u error=%u"
+                  " queue waiting=%lu running=%lu (%lu ms)\n",
+                  v[0], v[1], v[2], v[3], v[4],
+                  (unsigned long)d.queue[0], (unsigned long)d.queue[1], ms);
   } else {
     char tmp[16];
     const char* text = errorText(code, WiFi.status() == WL_CONNECTED, tmp, sizeof(tmp));
@@ -245,9 +269,10 @@ static void runTest() {
   UNLOCK();
 
   const bool wifi = WiFi.status() == WL_CONNECTED;
-  uint16_t v[5] = {};
+  PoirotData d = {};
+  const uint16_t* v = d.pc;
   int code = NET_CODE_NONE;
-  const bool ok = wifi && requestPoirot(url, key, v, &code);
+  const bool ok = wifi && requestPoirot(url, key, &d, &code);
   char tmp[16];
   const char* text = ok ? "OK" : errorText(code, wifi, tmp, sizeof(tmp));
 
@@ -257,6 +282,7 @@ static void runTest() {
   copyStr(s_test.text, sizeof(s_test.text), text);
   s_test.total = v[0]; s_test.waiting = v[1]; s_test.running = v[2];
   s_test.warning = v[3]; s_test.error = v[4];
+  s_test.queueWaiting = d.queue[0]; s_test.queueRunning = d.queue[1];
   s_test.state = API_TEST_DONE;
   UNLOCK();
   Serial.printf("API test: profile %u - %s (code %d)\n", (unsigned)s_test.slot + 1, text, code);
